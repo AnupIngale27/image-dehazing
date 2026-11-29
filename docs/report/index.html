@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Noise and Fog Removal from Single Images using Restormer</title>
+<style>
+html{scroll-behavior:smooth}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#111;font:18px/1.6 Georgia,"Times New Roman",serif;padding:0 20px env(safe-area-inset-bottom,0px)}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+:focus-visible{outline:2px solid #8a2a1c;outline-offset:2px}
+a{color:#8a2a1c}
+.wrap,main{max-width:780px;margin:0 auto}
+header.hero{max-width:780px;margin:0 auto;padding:40px 0 10px;display:block}
+h1,h2,h3,nav,th{font-family:Helvetica,Arial,sans-serif;color:#1f2d3a}
+h1{font-size:34px;line-height:1.2;font-weight:800;margin:0 0 10px}
+h2{font-size:25px;font-weight:700;margin:0 0 12px;border-bottom:2px solid #1f2d3a;padding-bottom:5px}
+h3{font-size:17px;font-weight:700;margin:22px 0 4px}
+section{padding-top:36px}
+.sub,.team{color:#555;font-size:15px;margin:4px 0}
+nav{max-width:780px;margin:14px auto 0;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 16px;border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:8px 0}
+nav a{color:#8a2a1c}
+.btn{color:#8a2a1c;margin-right:14px}
+.cmp{position:relative;aspect-ratio:540/326;overflow:hidden;user-select:none;background:#eee;max-width:560px;margin:18px 0 4px}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#top{clip-path:inset(0 50% 0 0)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 4px #0008;pointer-events:none}
+.tag{position:absolute;bottom:6px;font:12px Arial,sans-serif;background:#000a;color:#fff;padding:1px 6px}
+.fig{margin:20px 0}.fig img{max-width:100%;display:block;border:1px solid #ddd}
+.fig figcaption{font-size:14px;color:#555;margin-top:4px}
+.eq{padding:6px 0 6px 20px;font-style:italic;overflow-x:auto}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 10px;border:1px solid #ccc;text-align:left}th{background:#f3f3f3}
+tr.best td{font-weight:bold}
+.note{border-left:3px solid #999;padding:0 14px;color:#333}
+code{font-size:.88em;background:#f3f3f3;padding:0 4px}
+ol.r{font-size:15px;padding-left:22px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+<div>
+<h1>Noise and fog removal from single images using Restormer</h1>
+<p class="sub">EE5340 course project, 2026. Faculty advisor: Prof. Prithwijit Guha.</p>
+<p class="team">Ingale Anup Arjun (264152004), Shubham Koli (264152014), Sejal Patel (264152028)</p>
+<a class="btn" href="https://anupingale27.github.io/image-dehazing/">Try the web app</a><a class="btn o" href="https://github.com/AnupIngale27/image-dehazing">Source code</a>
+</div>
+<div>
+<div class="cmp" id="cmp"><img src="images/restored.jpg" alt="Restored tree photo, with more contrast"><img id="top" src="images/foggy.jpg" alt="Foggy tree photo"><div class="bar" id="bar"></div><span class="tag" style="left:8px">Foggy</span><span class="tag" style="right:8px">Restored</span><input type="range" min="0" max="100" value="50" id="rng" aria-label="Drag to compare foggy and restored image"></div>
+<p class="team">Drag to compare. This photo is not from the NH-HAZE training data.</p>
+</div>
+</header>
+<nav aria-label="Sections"><a href="#links">Links</a><a href="#intro">Introduction</a><a href="#demo">Demo</a><a href="#method">Method</a><a href="#setup">Setup</a><a href="#results">Results</a><a href="#deploy">Deployment</a><a href="#conclusion">Conclusion</a><a href="#refs">References</a></nav>
+
+
+<main>
+<section id="links"><h2>Links</h2><ul>
+<li><a href="https://anupingale27.github.io/image-dehazing/">Live web app (ClearView)</a></li>
+<li><a href="https://github.com/AnupIngale27/image-dehazing">GitHub repository</a></li>
+<li><a href="https://youtu.be/eCUuU1nkbP8">Demo video (YouTube)</a></li>
+<li><a href="https://youtu.be/SokwFPxiluQ">Presentation video (YouTube)</a></li>
+<li><a href="https://github.com/AnupIngale27/image-dehazing/blob/main/report/Fog_Removal_Project_Report.pdf">Project report (PDF)</a></li>
+<li><a href="https://github.com/AnupIngale27/image-dehazing/blob/main/presentation/Fog_Removal_Restormer.pptx">Slides (PPTX)</a></li>
+<li><a href="https://github.com/AnupIngale27/image-dehazing/blob/main/Image_Dehazing.ipynb">Notebook (Colab)</a></li>
+<li><a href="https://huggingface.co/anupingale1/clearview-model">Browser model (ONNX, Hugging Face)</a></li>
+<li><a href="https://github.com/AnupIngale27/image-dehazing/releases/tag/v1.0">Trained model best.pth (GitHub Release v1.0)</a></li>
+</ul></section>
+<section id="intro"><h2>Introduction</h2>
+<p>Fog and haze scatter light on its way to the camera. Scenes look washed out, contrast drops, distant objects fade, and sensor noise becomes more visible once contrast is restored. Most vision systems are built and tested on clear images, so their accuracy falls in fog.</p>
+<p><b>Problem.</b> Given one foggy, noisy RGB image <i>I</i>, estimate the clear image <i>J</i> with no depth or extra views. This is ill-posed because fog density, atmospheric light and depth are unknown. The goal is faithful restoration: remove fog and noise without inventing detail.</p>
+<p><b>Uses.</b> Driver assistance, surveillance, drone and satellite imaging, maritime and railway monitoring, and photo enhancement.</p>
+<h3>Contributions</h3>
+<ol><li>A single-image fog and noise removal pipeline using Restormer, fine-tuned on paired foggy and clear images.</li><li>A training recipe that adds a frequency-domain loss to the pixel loss, to protect fine structure.</li><li>A synthetic fog generator based on the scattering model (built, but not used in the final run).</li><li>An evaluation on NH-HAZE with PSNR, SSIM and LPIPS, with an honest analysis of what a small dataset allows.</li><li>A React web app with a before/after slider.</li></ol>
+</section>
+
+<section id="demo"><h2>Project demonstration</h2>
+<figure class="fig"><img src="images/app-upload.jpg" alt="ClearView app, upload screen"><figcaption>ClearView, the upload screen.</figcaption></figure>
+<figure class="fig"><img src="images/app-compare.jpg" alt="ClearView app, comparison slider"><figcaption>ClearView, comparing a foggy photo with its restored version.</figcaption></figure>
+<p><a href="https://anupingale27.github.io/image-dehazing/">Open the live app</a>. Everything runs in your browser; photos never leave your device.</p>
+</section>
+
+<section id="lit"><h2>Literature in brief</h2>
+<p><b>Physical model.</b> Fog follows the atmospheric scattering model (McCartney; Narasimhan and Nayar [1]).</p>
+<p><b>Priors.</b> The Dark Channel Prior [2] is fast and needs no training, but fails in sky, on bright white objects, and in dense or uneven fog.</p>
+<p><b>CNNs.</b> DehazeNet [3], AOD-Net [4], FFA-Net [5] and GridDehazeNet [6], mostly trained on synthetic haze.</p>
+<p><b>Transformers.</b> Self-attention captures long-range context, which helps when fog density varies. DehazeFormer [7] adapts Swin blocks. Restormer [8] uses channel-wise attention that scales linearly with image size. NAFNet [9] shows a simple convolutional baseline can compete.</p>
+<p><b>Datasets.</b> RESIDE [10] is the large synthetic benchmark. O-HAZE [11] and NH-HAZE [12] have real haze from a haze machine, paired with clear ground truth; NH-HAZE’s haze is patchy.</p>
+</section>
+
+<section id="method"><h2>Methodology</h2>
+<p>The pipeline normalises the image to 0–1, pads it to a multiple of 8, runs one pass through a fine-tuned Restormer, adds the predicted residual to the input, then clips and crops.</p>
+<h3>Atmospheric scattering model</h3>
+<div class="eq">I(x) = J(x) t(x) + A (1 − t(x)),  t(x) = e<sup>−β d(x)</sup></div>
+<p><i>A</i> is atmospheric light, <i>t</i> the transmission, β the fog density and <i>d</i> the depth. Classical methods estimate <i>A</i> and <i>t</i> and invert the model: J = (I − A)/t + A. Our network learns the mapping from I to J directly.</p>
+<h3>Restormer</h3>
+<p>A hierarchical encoder–decoder of Transformer blocks with skip connections. It outputs a residual added to the input, so it only learns what to remove. Configuration: base width 48, blocks [4, 6, 6, 8], 4 refinement blocks, heads [1, 2, 4, 8].</p>
+<p><b>MDTA</b> (multi-Dconv head transposed attention) attends across channels, so the attention map is C × C and cost is linear in image size. <b>GDFN</b> (gated-Dconv feed-forward network) uses a GELU-gated branch to control which features pass forward.</p>
+<figure class="fig"><img src="images/restormer-architecture.jpg" alt="Restormer architecture diagram"><figcaption>Restormer architecture, from the Restormer paper.</figcaption></figure>
+<h3>Transfer learning</h3>
+<p>Training a Transformer from scratch needs far more than NH-HAZE’s 55 pairs. We start from public Restormer weights pretrained for real image denoising and fine-tune every layer.</p>
+<h3>Loss</h3>
+<div class="eq">L<sub>total</sub> = L<sub>Char</sub> + λ L<sub>FFT</sub>, λ = 0.1</div>
+<p>Charbonnier is a smooth, outlier-robust L1: mean √((Ĵ − J)² + ε²), ε = 10<sup>−3</sup>. The frequency loss is mean |F(Ĵ) − F(J)|, which encourages correct edges and fine detail.</p>
+<h3>Synthetic fog</h3>
+<p>Fog can be synthesised from clear images with a pseudo-depth map that grows toward the horizon, smooth random variation, β in 0.8–2.8, A in 0.7–1.0 and Gaussian noise up to σ = 0.02. This generator was off in the final run; training used real NH-HAZE pairs only.</p>
+</section>
+
+<section id="setup"><h2>Experimental setup</h2>
+<p><b>Data.</b> NH-HAZE (NTIRE 2020): 55 real outdoor pairs. 53 for training and 2 for validation (seed 42). There was no separate test set.</p>
+<div class="note"><p>The best checkpoint was chosen on the same two validation pairs, so the reported scores are likely optimistic.</p></div>
+<p><b>Baselines.</b> We did not run numerical comparisons with Dark Channel Prior or with the un-fine-tuned Restormer. We report the fine-tuned model’s own progress instead.</p>
+<p><b>Metrics.</b> PSNR in dB (higher is better), SSIM [13] (higher is better), LPIPS [14] (lower is better).</p>
+<div class="w"><table><tr><th>Item</th><th>Setting</th></tr>
+<tr><td>Framework</td><td>PyTorch, fp16 mixed precision</td></tr>
+<tr><td>Hardware</td><td>Google Colab, NVIDIA Tesla T4</td></tr>
+<tr><td>Model</td><td>Restormer, 26.1M parameters, pretrained denoising weights (all keys matched)</td></tr>
+<tr><td>Patches / batch</td><td>128 × 128 random crops with flips / 4</td></tr>
+<tr><td>Epochs</td><td>150 (about 12 s each, roughly 30 min total)</td></tr>
+<tr><td>Optimiser</td><td>AdamW, 2×10⁻⁴ cosine-decayed to 10⁻⁶, gradient clipping 1.0</td></tr>
+<tr><td>Validation</td><td>Every 5 epochs, 384 × 384 centre crops; best PSNR saved as <code>best.pth</code></td></tr>
+<tr><td>Web stack</td><td>React on GitHub Pages; ONNX Runtime Web (WebGPU or WebAssembly)</td></tr></table></div>
+</section>
+
+<section id="results"><h2>Results</h2>
+<div class="w"><table><tr><th>Checkpoint</th><th>PSNR (dB)</th><th>SSIM</th><th>LPIPS</th></tr>
+<tr><td>Epoch 1 (start)</td><td>12.44</td><td>0.4998</td><td>0.4431</td></tr>
+<tr class="best"><td>Epoch 80 (best.pth)</td><td>14.23</td><td>0.6312</td><td>0.3276</td></tr>
+<tr><td>Epoch 150 (final)</td><td>12.75</td><td>0.6064</td><td>0.3271</td></tr></table></div>
+<p class="team">Validation on 2 image pairs. Lowest LPIPS seen: 0.3141 at epoch 75.</p>
+<figure class="fig"><img src="images/training-curves.jpg" alt="Training loss and validation PSNR, SSIM and LPIPS over 150 epochs"><figcaption>Training loss and validation metrics every 5 epochs. The star marks best.pth (epoch 80).</figcaption></figure>
+<h3>What improved</h3>
+<p>SSIM rose from 0.50 to roughly 0.60–0.63, LPIPS fell from 0.443 to about 0.33, and training loss fell from 0.232 to 0.083. On a real foggy photo (top of page) the output has clearly higher contrast, with a more distinct tree and ground.</p>
+<h3>What did not</h3>
+<p>PSNR swung between 11.2 and 14.2 dB with no clear trend, and the final 12.75 dB is barely above the start. The best checkpoint is one favourable peak in a noisy measurement. With 53 training and 2 validation pairs, the model likely fits training images better than it generalises.</p>
+<div class="note bad"><p><b>Limits of the evidence.</b> We did not measure PSNR of the unprocessed foggy images or any baseline, and the best checkpoint was picked on the validation pairs. Read this as a working proof of concept, not a benchmark result.</p></div>
+<h3>Failure cases</h3>
+<ul><li><b>Artefacts in smooth regions:</b> faint blocky, streaky patterns in the sky.</li><li><b>Colour tint:</b> a neutral grey input comes out slightly warm and brownish.</li><li><b>Fog reduced, not removed:</b> the background still looks hazy.</li><li><b>Generalisation gap:</b> the test photo differs from NH-HAZE scenes; validation stalled while training loss kept falling.</li><li><b>Size limits:</b> the browser app uses 512 × 512 tiles, up to 1024 px on the long side with WebGPU and 512 px on CPU. The first visit downloads a 105 MB model.</li></ul>
+</section>
+
+<section id="deploy"><h2>Deployment</h2>
+<p>The model runs entirely in the browser as <b>ClearView</b>. <code>best.pth</code> is exported to ONNX (<code>clearview_512.onnx</code>, 105 MB), matching PyTorch to within 0.000187. The model sits in a public Hugging Face repository and the React page is hosted on GitHub Pages.</p>
+<p>ONNX Runtime Web uses the GPU through WebGPU (Chrome, Edge) or the CPU through WebAssembly. Overlapping 512 × 512 tiles are blended, so larger photos work. No server is needed. A Flask version for the Colab GPU is in the notebook.</p>
+<p><a class="btn" href="https://anupingale27.github.io/image-dehazing/">Open ClearView</a><a class="btn o" href="https://github.com/AnupIngale27/image-dehazing">GitHub repository</a></p>
+</section>
+
+<section id="conclusion"><h2>Conclusion</h2>
+<p>Starting from pretrained denoising weights, Restormer was fine-tuned for 150 epochs on 53 NH-HAZE pairs with a Charbonnier plus frequency loss. The epoch-80 checkpoint reached 14.23 dB PSNR, 0.6312 SSIM and 0.3276 LPIPS on two validation pairs. SSIM and LPIPS improved clearly while PSNR stayed low and noisy. The main limitation is the very small dataset.</p>
+<h3>Future work</h3>
+<ol><li>Train on larger, varied data such as RESIDE, with the synthetic fog generator.</li><li>Use a larger validation set and a separate test set.</li><li>Measure input PSNR and compare with Dark Channel Prior, pretrained Restormer, DehazeFormer and NAFNet.</li><li>Reduce artefacts and tint with a colour-consistency loss, stronger regularisation or early stopping.</li><li>Speed up inference with half precision, torch.compile and TensorRT.</li><li>Shrink the browser model with fp16 or int8 quantisation.</li></ol>
+</section>
+
+<section id="refs"><h2>References</h2>
+<ol class="r">
+<li>S. G. Narasimhan and S. K. Nayar, “Vision and the atmosphere,” IJCV, 2002.</li>
+<li>K. He, J. Sun and X. Tang, “Single image haze removal using dark channel prior,” CVPR, 2009.</li>
+<li>B. Cai et al., “DehazeNet: An end-to-end system for single image haze removal,” IEEE TIP, 2016.</li>
+<li>B. Li et al., “AOD-Net: All-in-one dehazing network,” ICCV, 2017.</li>
+<li>X. Qin et al., “FFA-Net: Feature fusion attention network for single image dehazing,” AAAI, 2020.</li>
+<li>X. Liu et al., “GridDehazeNet: Attention-based multi-scale network for image dehazing,” ICCV, 2019.</li>
+<li>Y. Song et al., “Vision transformers for single image dehazing,” IEEE TIP, 2023.</li>
+<li>S. W. Zamir et al., “Restormer: Efficient transformer for high-resolution image restoration,” CVPR, 2022.</li>
+<li>L. Chen et al., “Simple baselines for image restoration,” ECCV, 2022.</li>
+<li>B. Li et al., “Benchmarking single image dehazing and beyond,” IEEE TIP, 2019.</li>
+<li>C. O. Ancuti et al., “O-HAZE: A dehazing benchmark with real hazy and haze-free outdoor images,” NTIRE, 2018.</li>
+<li>C. O. Ancuti et al., “NH-HAZE: An image dehazing benchmark with non-homogeneous hazy and haze-free images,” NTIRE, 2020.</li>
+<li>Z. Wang et al., “Image quality assessment: From error visibility to structural similarity,” IEEE TIP, 2004.</li>
+<li>R. Zhang et al., “The unreasonable effectiveness of deep features as a perceptual metric,” CVPR, 2018.</li>
+</ol></section>
+</main>
+<script>
+var r=document.getElementById('rng'),t=document.getElementById('top'),b=document.getElementById('bar');
+function u(){t.style.clipPath='inset(0 '+(100-r.value)+'% 0 0)';b.style.left=r.value+'%'}
+r.addEventListener('input',u);u();
+</script>
+</body>
+</html>
