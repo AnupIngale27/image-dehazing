@@ -19,6 +19,7 @@ Single-image fog and noise removal with **Restormer**, fine-tuned on **NH-HAZE**
 | 📊 **Slides** | [presentation/Fog_Removal_Restormer.pptx](presentation/Fog_Removal_Restormer.pptx) |
 | 📓 **Notebook** | [Image_Dehazing.ipynb](Image_Dehazing.ipynb) |
 | 🧠 **Trained model** | [ONNX on Hugging Face](https://huggingface.co/anupingale1/clearview-model) · `best.pth`: [GitHub Release v1.0](https://github.com/AnupIngale27/image-dehazing/releases/tag/v1.0) |
+| 🌐 **Report Webpage (ClearView)** | **[https://anupingale27.github.io/image-dehazing/report](https://anupingale27.github.io/image-dehazing/report)** |
 
 ---
 
